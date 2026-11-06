@@ -2,6 +2,7 @@
 
 /**
  * Plugin Name: SKU Automatics for WooCommerce 
+ * Tested up to: 7.1.4
  * Description: Comprehensive SKU generation and management for WooCommerce with validation, cleanup tools, and GTIN integration
  * Version: 2.2.2
  * Author: openwpclub.com
@@ -13,7 +14,7 @@
  * Requires at least: 6.7
  * Requires PHP: 8.2
  * WC requires at least: 9.0
- * WC tested up to: 9.6
+ * WC tested up to: 11.2.2
  * Requires Plugins: woocommerce
  */
 
