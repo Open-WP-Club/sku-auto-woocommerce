@@ -57,6 +57,7 @@ class SKU_Generator_Ajax_GTIN
 
         wp_send_json_success(array(
           'complete' => true,
+          /* translators: %d: number of products whose SKU was copied to the GTIN field. */
           'message' => sprintf(__('Copied SKUs to GTIN fields for %d products!', 'sku-generator'), $copied_count),
           'progress' => 100
         ));

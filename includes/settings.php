@@ -260,7 +260,7 @@ class SKU_Generator_Settings
 ?>
     <div class="sku-form-group">
       <input type="text" name="sku_generator_options[prefix]" value="<?php echo esc_attr($prefix); ?>" maxlength="20" />
-      <p class="description"><?php _e('Add a prefix to the beginning of each SKU (only letters, numbers, - and _).', 'sku-generator'); ?></p>
+      <p class="description"><?php esc_html_e('Add a prefix to the beginning of each SKU (only letters, numbers, - and _).', 'sku-generator'); ?></p>
     </div>
   <?php
   }

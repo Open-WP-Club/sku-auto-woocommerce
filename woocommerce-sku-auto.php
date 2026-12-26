@@ -31,7 +31,7 @@ function sku_generator_check_woocommerce()
   if (!class_exists('WooCommerce')) {
     add_action('admin_notices', function () {
       echo '<div class="notice notice-error"><p>' .
-        __('SKU Automatics for WooCommerce requires WooCommerce to be installed and active.', 'sku-generator') .
+        esc_html__('SKU Automatics for WooCommerce requires WooCommerce to be installed and active.', 'sku-generator') .
         '</p></div>';
     });
     return false;

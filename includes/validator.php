@@ -86,33 +86,30 @@ class SKU_Generator_Validator
   {
     global $wpdb;
 
+    // With no product to exclude, the id is 0, which matches no product, so
+    // the exclusion is a no-op and the query can stay a single literal.
+    $exclude_product_id = max(0, $exclude_product_id);
+
     if (SKU_Generator_Helpers::is_hpos_enabled()) {
-      $query = "SELECT product_id FROM {$wpdb->prefix}wc_product_meta_lookup WHERE sku = %s";
-      $params = [$sku];
-
-      if ($exclude_product_id > 0) {
-        $query .= " AND product_id != %d";
-        $params[] = $exclude_product_id;
-      }
-
-      $existing_product_id = $wpdb->get_var($wpdb->prepare($query, ...$params));
+      $existing_product_id = $wpdb->get_var($wpdb->prepare(
+        "SELECT product_id FROM {$wpdb->prefix}wc_product_meta_lookup WHERE sku = %s AND product_id != %d",
+        $sku,
+        $exclude_product_id
+      ));
     } else {
-      $query = "
+      $existing_product_id = $wpdb->get_var($wpdb->prepare(
+        "
         SELECT post_id FROM {$wpdb->postmeta} pm
         INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
         WHERE pm.meta_key = '_sku'
         AND pm.meta_value = %s
         AND p.post_type = 'product'
         AND p.post_status = 'publish'
-      ";
-      $params = [$sku];
-
-      if ($exclude_product_id > 0) {
-        $query .= " AND pm.post_id != %d";
-        $params[] = $exclude_product_id;
-      }
-
-      $existing_product_id = $wpdb->get_var($wpdb->prepare($query, ...$params));
+        AND pm.post_id != %d
+      ",
+        $sku,
+        $exclude_product_id
+      ));
     }
 
     return [
