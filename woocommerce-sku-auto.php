@@ -11,11 +11,12 @@
  * License URI: https://www.apache.org/licenses/LICENSE-2.0
  * Text Domain: sku-generator
  * Domain Path: /languages
- * Requires at least: 6.7
+ * Requires at least: 6.8
  * Requires PHP: 8.2
  * WC requires at least: 9.0
  * WC tested up to: 11.2.2
  * Requires Plugins: woocommerce
+ * Plugin URI: https://github.com/Open-WP-Club/sku-auto-woocommerce
  */
 
 defined('ABSPATH') || exit;
