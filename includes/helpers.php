@@ -35,7 +35,7 @@ class SKU_Generator_Helpers
 
     // Modern approach: Use FeaturesUtil (WC 8.2+)
     if (class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')) {
-      self::$hpos_cache = \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled('custom_orders_tables');
+      self::$hpos_cache = \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled('custom_order_tables');
       self::debug_log('HPOS detection (FeaturesUtil): ' . (self::$hpos_cache ? 'Enabled' : 'Disabled'));
       return self::$hpos_cache;
     }
@@ -78,41 +78,26 @@ class SKU_Generator_Helpers
   {
     global $wpdb;
 
-    $hpos_enabled = self::is_hpos_enabled();
-    self::debug_log("Getting products without SKUs after ID $after_id, HPOS: " . ($hpos_enabled ? 'Yes' : 'No'));
+    self::debug_log("Getting products without SKUs after ID $after_id");
 
-    if ($hpos_enabled) {
-      // For HPOS, we need to check the product meta lookup table
-      $query = $wpdb->prepare("
-        SELECT p.id 
-        FROM {$wpdb->prefix}wc_products p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish' 
-        AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-        AND p.ID > %d
-        ORDER BY p.ID ASC
-        LIMIT %d
-      ", $after_id, self::$batch_size);
-    } else {
-      // For legacy, get all published products and then check their SKUs
-      $query = $wpdb->prepare("
-        SELECT p.ID 
-        FROM {$wpdb->posts} p
-        WHERE p.post_type = 'product' 
-        AND p.post_status = 'publish'
-        AND p.ID NOT IN (
-          SELECT pm.post_id 
-          FROM {$wpdb->postmeta} pm 
-          WHERE pm.meta_key = '_sku' 
-          AND pm.meta_value IS NOT NULL 
-          AND pm.meta_value != '' 
-          AND TRIM(pm.meta_value) != ''
-        )
-        AND p.ID > %d
-        ORDER BY p.ID ASC
-        LIMIT %d
-      ", $after_id, self::$batch_size);
-    }
+    // Products always live in posts/postmeta, whatever the order storage.
+    $query = $wpdb->prepare("
+      SELECT p.ID 
+      FROM {$wpdb->posts} p
+      WHERE p.post_type = 'product' 
+      AND p.post_status = 'publish'
+      AND p.ID NOT IN (
+        SELECT pm.post_id 
+        FROM {$wpdb->postmeta} pm 
+        WHERE pm.meta_key = '_sku' 
+        AND pm.meta_value IS NOT NULL 
+        AND pm.meta_value != '' 
+        AND TRIM(pm.meta_value) != ''
+      )
+      AND p.ID > %d
+      ORDER BY p.ID ASC
+      LIMIT %d
+    ", $after_id, self::$batch_size);
 
     self::debug_log("Query: " . $query);
     $results = $wpdb->get_col($query);
@@ -132,30 +117,20 @@ class SKU_Generator_Helpers
   {
     global $wpdb;
 
-    if (self::is_hpos_enabled()) {
-      $count = (int) $wpdb->get_var("
-        SELECT COUNT(p.id)
-        FROM {$wpdb->prefix}wc_products p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish'
-        AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-      ");
-    } else {
-      $count = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        WHERE p.post_type = 'product'
-        AND p.post_status = 'publish'
-        AND p.ID NOT IN (
-          SELECT pm.post_id
-          FROM {$wpdb->postmeta} pm
-          WHERE pm.meta_key = '_sku'
-          AND pm.meta_value IS NOT NULL
-          AND pm.meta_value != ''
-          AND TRIM(pm.meta_value) != ''
-        )
-      ");
-    }
+    $count = (int) $wpdb->get_var("
+      SELECT COUNT(p.ID)
+      FROM {$wpdb->posts} p
+      WHERE p.post_type = 'product'
+      AND p.post_status = 'publish'
+      AND p.ID NOT IN (
+        SELECT pm.post_id
+        FROM {$wpdb->postmeta} pm
+        WHERE pm.meta_key = '_sku'
+        AND pm.meta_value IS NOT NULL
+        AND pm.meta_value != ''
+        AND TRIM(pm.meta_value) != ''
+      )
+    ");
 
     self::debug_log("Total products without SKUs: $count");
     return $count;
@@ -172,22 +147,13 @@ class SKU_Generator_Helpers
   {
     global $wpdb;
 
-    if (self::is_hpos_enabled()) {
-      $results = $wpdb->get_col($wpdb->prepare("
-        SELECT p.id FROM {$wpdb->prefix}wc_products p
-        INNER JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish' AND pml.sku IS NOT NULL AND pml.sku != ''
-        LIMIT %d OFFSET %d
-      ", self::$batch_size, $offset));
-    } else {
-      $results = $wpdb->get_col($wpdb->prepare("
-        SELECT p.ID FROM {$wpdb->posts} p
-        INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-        WHERE p.post_type = 'product' AND p.post_status = 'publish'
-        AND pm.meta_key = '_sku' AND pm.meta_value IS NOT NULL AND pm.meta_value != ''
-        LIMIT %d OFFSET %d
-      ", self::$batch_size, $offset));
-    }
+    $results = $wpdb->get_col($wpdb->prepare("
+      SELECT p.ID FROM {$wpdb->posts} p
+      INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+      WHERE p.post_type = 'product' AND p.post_status = 'publish'
+      AND pm.meta_key = '_sku' AND pm.meta_value IS NOT NULL AND pm.meta_value != ''
+      LIMIT %d OFFSET %d
+    ", self::$batch_size, $offset));
 
     return array_map('intval', $results);
   }
@@ -201,14 +167,6 @@ class SKU_Generator_Helpers
   public static function count_products_with_skus(): int
   {
     global $wpdb;
-
-    if (self::is_hpos_enabled()) {
-      return (int) $wpdb->get_var("
-        SELECT COUNT(p.id) FROM {$wpdb->prefix}wc_products p
-        INNER JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish' AND pml.sku IS NOT NULL AND pml.sku != ''
-      ");
-    }
 
     return (int) $wpdb->get_var("
       SELECT COUNT(p.ID) FROM {$wpdb->posts} p
@@ -229,19 +187,11 @@ class SKU_Generator_Helpers
   {
     global $wpdb;
 
-    if (self::is_hpos_enabled()) {
-      $results = $wpdb->get_col($wpdb->prepare("
-        SELECT id FROM {$wpdb->prefix}wc_products
-        WHERE status = 'publish'
-        LIMIT %d OFFSET %d
-      ", self::$batch_size, $offset));
-    } else {
-      $results = $wpdb->get_col($wpdb->prepare("
-        SELECT ID FROM {$wpdb->posts}
-        WHERE post_type = 'product' AND post_status = 'publish'
-        LIMIT %d OFFSET %d
-      ", self::$batch_size, $offset));
-    }
+    $results = $wpdb->get_col($wpdb->prepare("
+      SELECT ID FROM {$wpdb->posts}
+      WHERE post_type = 'product' AND post_status = 'publish'
+      LIMIT %d OFFSET %d
+    ", self::$batch_size, $offset));
 
     return array_map('intval', $results);
   }
@@ -255,13 +205,6 @@ class SKU_Generator_Helpers
   public static function count_all_products(): int
   {
     global $wpdb;
-
-    if (self::is_hpos_enabled()) {
-      return (int) $wpdb->get_var("
-        SELECT COUNT(id) FROM {$wpdb->prefix}wc_products
-        WHERE status = 'publish'
-      ");
-    }
 
     return (int) $wpdb->get_var("
       SELECT COUNT(ID) FROM {$wpdb->posts}
@@ -409,37 +352,23 @@ class SKU_Generator_Helpers
   {
     global $wpdb;
 
-    if (self::is_hpos_enabled()) {
-      $results = $wpdb->get_col($wpdb->prepare("
-        SELECT p.ID
-        FROM {$wpdb->posts} p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.ID = pml.product_id
-        WHERE p.post_type = 'product_variation'
-        AND p.post_status = 'publish'
-        AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-        AND p.ID > %d
-        ORDER BY p.ID ASC
-        LIMIT %d
-      ", $after_id, self::$batch_size));
-    } else {
-      $results = $wpdb->get_col($wpdb->prepare("
-        SELECT p.ID
-        FROM {$wpdb->posts} p
-        WHERE p.post_type = 'product_variation'
-        AND p.post_status = 'publish'
-        AND p.ID NOT IN (
-          SELECT pm.post_id
-          FROM {$wpdb->postmeta} pm
-          WHERE pm.meta_key = '_sku'
-          AND pm.meta_value IS NOT NULL
-          AND pm.meta_value != ''
-          AND TRIM(pm.meta_value) != ''
-        )
-        AND p.ID > %d
-        ORDER BY p.ID ASC
-        LIMIT %d
-      ", $after_id, self::$batch_size));
-    }
+    $results = $wpdb->get_col($wpdb->prepare("
+      SELECT p.ID
+      FROM {$wpdb->posts} p
+      WHERE p.post_type = 'product_variation'
+      AND p.post_status = 'publish'
+      AND p.ID NOT IN (
+        SELECT pm.post_id
+        FROM {$wpdb->postmeta} pm
+        WHERE pm.meta_key = '_sku'
+        AND pm.meta_value IS NOT NULL
+        AND pm.meta_value != ''
+        AND TRIM(pm.meta_value) != ''
+      )
+      AND p.ID > %d
+      ORDER BY p.ID ASC
+      LIMIT %d
+    ", $after_id, self::$batch_size));
 
     self::debug_log("Found " . count($results) . " variations without SKUs after ID $after_id");
 
@@ -456,31 +385,20 @@ class SKU_Generator_Helpers
   {
     global $wpdb;
 
-    if (self::is_hpos_enabled()) {
-      $count = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.ID = pml.product_id
-        WHERE p.post_type = 'product_variation'
-        AND p.post_status = 'publish'
-        AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-      ");
-    } else {
-      $count = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        WHERE p.post_type = 'product_variation'
-        AND p.post_status = 'publish'
-        AND p.ID NOT IN (
-          SELECT pm.post_id
-          FROM {$wpdb->postmeta} pm
-          WHERE pm.meta_key = '_sku'
-          AND pm.meta_value IS NOT NULL
-          AND pm.meta_value != ''
-          AND TRIM(pm.meta_value) != ''
-        )
-      ");
-    }
+    $count = (int) $wpdb->get_var("
+      SELECT COUNT(p.ID)
+      FROM {$wpdb->posts} p
+      WHERE p.post_type = 'product_variation'
+      AND p.post_status = 'publish'
+      AND p.ID NOT IN (
+        SELECT pm.post_id
+        FROM {$wpdb->postmeta} pm
+        WHERE pm.meta_key = '_sku'
+        AND pm.meta_value IS NOT NULL
+        AND pm.meta_value != ''
+        AND TRIM(pm.meta_value) != ''
+      )
+    ");
 
     self::debug_log("Total variations without SKUs: $count");
     return $count;
@@ -534,95 +452,55 @@ class SKU_Generator_Helpers
       'coverage_percent' => 0.0,
     ];
 
-    if (self::is_hpos_enabled()) {
-      // Products with SKU
-      $stats['products_with_sku'] = (int) $wpdb->get_var("
-        SELECT COUNT(p.id)
-        FROM {$wpdb->prefix}wc_products p
-        INNER JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish'
-        AND pml.sku IS NOT NULL AND pml.sku != '' AND TRIM(pml.sku) != ''
-      ");
+    // Products with SKU (legacy)
+    $stats['products_with_sku'] = (int) $wpdb->get_var("
+      SELECT COUNT(p.ID)
+      FROM {$wpdb->posts} p
+      INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+      WHERE p.post_type = 'product'
+      AND p.post_status = 'publish'
+      AND pm.meta_key = '_sku'
+      AND pm.meta_value IS NOT NULL AND pm.meta_value != '' AND TRIM(pm.meta_value) != ''
+    ");
 
-      // Products without SKU
-      $stats['products_without_sku'] = (int) $wpdb->get_var("
-        SELECT COUNT(p.id)
-        FROM {$wpdb->prefix}wc_products p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish'
-        AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-      ");
-
-      // Variations with SKU
-      $stats['variations_with_sku'] = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        INNER JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.ID = pml.product_id
-        WHERE p.post_type = 'product_variation'
-        AND p.post_status = 'publish'
-        AND pml.sku IS NOT NULL AND pml.sku != '' AND TRIM(pml.sku) != ''
-      ");
-
-      // Variations without SKU
-      $stats['variations_without_sku'] = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.ID = pml.product_id
-        WHERE p.post_type = 'product_variation'
-        AND p.post_status = 'publish'
-        AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-      ");
-    } else {
-      // Products with SKU (legacy)
-      $stats['products_with_sku'] = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-        WHERE p.post_type = 'product'
-        AND p.post_status = 'publish'
-        AND pm.meta_key = '_sku'
+    // Products without SKU (legacy)
+    $stats['products_without_sku'] = (int) $wpdb->get_var("
+      SELECT COUNT(p.ID)
+      FROM {$wpdb->posts} p
+      WHERE p.post_type = 'product'
+      AND p.post_status = 'publish'
+      AND p.ID NOT IN (
+        SELECT pm.post_id
+        FROM {$wpdb->postmeta} pm
+        WHERE pm.meta_key = '_sku'
         AND pm.meta_value IS NOT NULL AND pm.meta_value != '' AND TRIM(pm.meta_value) != ''
-      ");
+      )
+    ");
 
-      // Products without SKU (legacy)
-      $stats['products_without_sku'] = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        WHERE p.post_type = 'product'
-        AND p.post_status = 'publish'
-        AND p.ID NOT IN (
-          SELECT pm.post_id
-          FROM {$wpdb->postmeta} pm
-          WHERE pm.meta_key = '_sku'
-          AND pm.meta_value IS NOT NULL AND pm.meta_value != '' AND TRIM(pm.meta_value) != ''
-        )
-      ");
+    // Variations with SKU (legacy)
+    $stats['variations_with_sku'] = (int) $wpdb->get_var("
+      SELECT COUNT(p.ID)
+      FROM {$wpdb->posts} p
+      INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+      WHERE p.post_type = 'product_variation'
+      AND p.post_status = 'publish'
+      AND pm.meta_key = '_sku'
+      AND pm.meta_value IS NOT NULL AND pm.meta_value != '' AND TRIM(pm.meta_value) != ''
+    ");
 
-      // Variations with SKU (legacy)
-      $stats['variations_with_sku'] = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-        WHERE p.post_type = 'product_variation'
-        AND p.post_status = 'publish'
-        AND pm.meta_key = '_sku'
+    // Variations without SKU (legacy)
+    $stats['variations_without_sku'] = (int) $wpdb->get_var("
+      SELECT COUNT(p.ID)
+      FROM {$wpdb->posts} p
+      WHERE p.post_type = 'product_variation'
+      AND p.post_status = 'publish'
+      AND p.ID NOT IN (
+        SELECT pm.post_id
+        FROM {$wpdb->postmeta} pm
+        WHERE pm.meta_key = '_sku'
         AND pm.meta_value IS NOT NULL AND pm.meta_value != '' AND TRIM(pm.meta_value) != ''
-      ");
-
-      // Variations without SKU (legacy)
-      $stats['variations_without_sku'] = (int) $wpdb->get_var("
-        SELECT COUNT(p.ID)
-        FROM {$wpdb->posts} p
-        WHERE p.post_type = 'product_variation'
-        AND p.post_status = 'publish'
-        AND p.ID NOT IN (
-          SELECT pm.post_id
-          FROM {$wpdb->postmeta} pm
-          WHERE pm.meta_key = '_sku'
-          AND pm.meta_value IS NOT NULL AND pm.meta_value != '' AND TRIM(pm.meta_value) != ''
-        )
-      ");
-    }
+      )
+    ");
 
     // Calculate totals
     $stats['products_total'] = $stats['products_with_sku'] + $stats['products_without_sku'];

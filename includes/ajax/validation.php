@@ -40,11 +40,7 @@ class SKU_Generator_Ajax_Validation
       global $wpdb;
 
       if ($offset === 0) {
-        if (SKU_Generator_Helpers::is_hpos_enabled()) {
-          $total_products = (int) $wpdb->get_var("SELECT COUNT(id) FROM {$wpdb->prefix}wc_products WHERE status = 'publish'");
-        } else {
-          $total_products = (int) $wpdb->get_var("SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish'");
-        }
+        $total_products = (int) $wpdb->get_var("SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish'");
 
         SKU_Generator_Helpers::debug_log("Validation: Found $total_products total products");
 
@@ -71,19 +67,11 @@ class SKU_Generator_Ajax_Validation
 
       $batch_size = SKU_Generator_Helpers::get_batch_size();
 
-      if (SKU_Generator_Helpers::is_hpos_enabled()) {
-        $product_ids = $wpdb->get_col($wpdb->prepare("
-          SELECT id FROM {$wpdb->prefix}wc_products
-          WHERE status = 'publish'
-          LIMIT %d OFFSET %d
-        ", $batch_size, $offset));
-      } else {
-        $product_ids = $wpdb->get_col($wpdb->prepare("
-          SELECT ID FROM {$wpdb->posts}
-          WHERE post_type = 'product' AND post_status = 'publish'
-          LIMIT %d OFFSET %d
-        ", $batch_size, $offset));
-      }
+      $product_ids = $wpdb->get_col($wpdb->prepare("
+        SELECT ID FROM {$wpdb->posts}
+        WHERE post_type = 'product' AND post_status = 'publish'
+        LIMIT %d OFFSET %d
+      ", $batch_size, $offset));
 
       SKU_Generator_Helpers::debug_log("Validation: Found " . count($product_ids) . " products in this batch");
 

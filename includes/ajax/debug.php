@@ -26,38 +26,17 @@ class SKU_Generator_Ajax_Debug
     $debug_info['hpos_enabled'] = $hpos_enabled;
 
     // Get basic product statistics
-    if ($hpos_enabled) {
-      $total_products = (int) $wpdb->get_var("SELECT COUNT(id) FROM {$wpdb->prefix}wc_products WHERE status = 'publish'");
-      $debug_info['total_products_hpos'] = $total_products;
+    $total_products = (int) $wpdb->get_var("SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish'");
+    $debug_info['total_products_legacy'] = $total_products;
 
-      // Check if HPOS tables exist
-      $hpos_tables_exist = array(
-        'wc_products' => $wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}wc_products'") !== null,
-        'wc_product_meta_lookup' => $wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}wc_product_meta_lookup'") !== null
-      );
-      $debug_info['hpos_tables_exist'] = $hpos_tables_exist;
-
-      // Get sample products with their SKUs from HPOS
-      $products = $wpdb->get_results("
-        SELECT p.id, pml.sku 
-        FROM {$wpdb->prefix}wc_products p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish' 
-        LIMIT 5
-      ");
-    } else {
-      $total_products = (int) $wpdb->get_var("SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish'");
-      $debug_info['total_products_legacy'] = $total_products;
-
-      // Get sample products with their SKUs from legacy
-      $products = $wpdb->get_results("
-        SELECT p.ID as id, pm.meta_value as sku
-        FROM {$wpdb->posts} p
-        LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_sku'
-        WHERE p.post_type = 'product' AND p.post_status = 'publish'
-        LIMIT 5
-      ");
-    }
+    // Get sample products with their SKUs from legacy
+    $products = $wpdb->get_results("
+      SELECT p.ID as id, pm.meta_value as sku
+      FROM {$wpdb->posts} p
+      LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_sku'
+      WHERE p.post_type = 'product' AND p.post_status = 'publish'
+      LIMIT 5
+    ");
 
     // Process sample products
     $debug_info['sample_products'] = array();
@@ -87,18 +66,10 @@ class SKU_Generator_Ajax_Debug
     $gtin_meta_keys = SKU_Generator_Helpers::get_gtin_meta_keys();
 
     foreach ($gtin_meta_keys as $meta_key) {
-      if ($hpos_enabled) {
-        // For HPOS, we'd need to check the postmeta table for meta fields
-        $count = (int) $wpdb->get_var($wpdb->prepare("
-          SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} 
-          WHERE meta_key = %s AND meta_value != '' AND meta_value IS NOT NULL
-        ", $meta_key));
-      } else {
-        $count = (int) $wpdb->get_var($wpdb->prepare("
-          SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} 
-          WHERE meta_key = %s AND meta_value != '' AND meta_value IS NOT NULL
-        ", $meta_key));
-      }
+      $count = (int) $wpdb->get_var($wpdb->prepare("
+        SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} 
+        WHERE meta_key = %s AND meta_value != '' AND meta_value IS NOT NULL
+      ", $meta_key));
 
       if ($count > 0) {
         $gtin_stats[$meta_key] = $count;
@@ -140,23 +111,13 @@ class SKU_Generator_Ajax_Debug
     error_log("Debug SKU Generation: Testing queries...");
 
     // Get all products first
-    if ($hpos_enabled) {
-      $all_products = $wpdb->get_results("
-        SELECT p.id, p.status, pml.sku 
-        FROM {$wpdb->prefix}wc_products p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish'
-        LIMIT 10
-      ");
-    } else {
-      $all_products = $wpdb->get_results("
-        SELECT p.ID as id, p.post_status as status, pm.meta_value as sku
-        FROM {$wpdb->posts} p
-        LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_sku'
-        WHERE p.post_type = 'product' AND p.post_status = 'publish'
-        LIMIT 10
-      ");
-    }
+    $all_products = $wpdb->get_results("
+      SELECT p.ID as id, p.post_status as status, pm.meta_value as sku
+      FROM {$wpdb->posts} p
+      LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_sku'
+      WHERE p.post_type = 'product' AND p.post_status = 'publish'
+      LIMIT 10
+    ");
 
     $debug_info['all_products_sample'] = $all_products;
 
@@ -183,37 +144,20 @@ class SKU_Generator_Ajax_Debug
     $debug_info['hpos_enabled'] = $hpos_enabled;
 
     // Test raw SQL
-    if ($hpos_enabled) {
-      $raw_count = $wpdb->get_var("
-        SELECT COUNT(p.id) 
-        FROM {$wpdb->prefix}wc_products p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish'
-      ");
+    $raw_count = $wpdb->get_var("
+      SELECT COUNT(p.ID) 
+      FROM {$wpdb->posts} p
+      WHERE p.post_type = 'product' AND p.post_status = 'publish'
+    ");
 
-      $raw_empty_sku_count = $wpdb->get_var("
-        SELECT COUNT(p.id) 
-        FROM {$wpdb->prefix}wc_products p
-        LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
-        WHERE p.status = 'publish' 
-        AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-      ");
-    } else {
-      $raw_count = $wpdb->get_var("
-        SELECT COUNT(p.ID) 
-        FROM {$wpdb->posts} p
-        WHERE p.post_type = 'product' AND p.post_status = 'publish'
-      ");
-
-      $raw_empty_sku_count = $wpdb->get_var("
-        SELECT COUNT(p.ID) 
-        FROM {$wpdb->posts} p
-        LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_sku'
-        WHERE p.post_type = 'product' 
-        AND p.post_status = 'publish'
-        AND (pm.meta_value IS NULL OR pm.meta_value = '' OR TRIM(pm.meta_value) = '')
-      ");
-    }
+    $raw_empty_sku_count = $wpdb->get_var("
+      SELECT COUNT(p.ID) 
+      FROM {$wpdb->posts} p
+      LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_sku'
+      WHERE p.post_type = 'product' 
+      AND p.post_status = 'publish'
+      AND (pm.meta_value IS NULL OR pm.meta_value = '' OR TRIM(pm.meta_value) = '')
+    ");
 
     $debug_info['raw_queries'] = array(
       'total_products' => $raw_count,

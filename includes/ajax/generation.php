@@ -282,17 +282,10 @@ class SKU_Generator_Ajax_Generation
   {
     global $wpdb;
 
-    if (SKU_Generator_Helpers::is_hpos_enabled()) {
-      $exists = $wpdb->get_var($wpdb->prepare("
-        SELECT COUNT(*) FROM {$wpdb->prefix}wc_product_meta_lookup
-        WHERE sku = %s
-      ", $sku));
-    } else {
-      $exists = $wpdb->get_var($wpdb->prepare("
-        SELECT COUNT(*) FROM {$wpdb->postmeta}
-        WHERE meta_key = '_sku' AND meta_value = %s
-      ", $sku));
-    }
+    $exists = $wpdb->get_var($wpdb->prepare("
+      SELECT COUNT(*) FROM {$wpdb->postmeta}
+      WHERE meta_key = '_sku' AND meta_value = %s
+    ", $sku));
 
     return $exists > 0;
   }

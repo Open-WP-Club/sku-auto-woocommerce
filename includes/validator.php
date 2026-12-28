@@ -90,27 +90,19 @@ class SKU_Generator_Validator
     // the exclusion is a no-op and the query can stay a single literal.
     $exclude_product_id = max(0, $exclude_product_id);
 
-    if (SKU_Generator_Helpers::is_hpos_enabled()) {
-      $existing_product_id = $wpdb->get_var($wpdb->prepare(
-        "SELECT product_id FROM {$wpdb->prefix}wc_product_meta_lookup WHERE sku = %s AND product_id != %d",
-        $sku,
-        $exclude_product_id
-      ));
-    } else {
-      $existing_product_id = $wpdb->get_var($wpdb->prepare(
-        "
-        SELECT post_id FROM {$wpdb->postmeta} pm
-        INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
-        WHERE pm.meta_key = '_sku'
-        AND pm.meta_value = %s
-        AND p.post_type = 'product'
-        AND p.post_status = 'publish'
-        AND pm.post_id != %d
-      ",
-        $sku,
-        $exclude_product_id
-      ));
-    }
+    $existing_product_id = $wpdb->get_var($wpdb->prepare(
+      "
+      SELECT post_id FROM {$wpdb->postmeta} pm
+      INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
+      WHERE pm.meta_key = '_sku'
+      AND pm.meta_value = %s
+      AND p.post_type = 'product'
+      AND p.post_status = 'publish'
+      AND pm.post_id != %d
+    ",
+      $sku,
+      $exclude_product_id
+    ));
 
     return [
       'unique' => empty($existing_product_id),
@@ -128,28 +120,18 @@ class SKU_Generator_Validator
   {
     global $wpdb;
 
-    if (SKU_Generator_Helpers::is_hpos_enabled()) {
-      $results = $wpdb->get_results("
-        SELECT sku, COUNT(*) as count, GROUP_CONCAT(product_id) as product_ids
-        FROM {$wpdb->prefix}wc_product_meta_lookup
-        WHERE sku != '' AND sku IS NOT NULL
-        GROUP BY sku
-        HAVING count > 1
-      ");
-    } else {
-      $results = $wpdb->get_results("
-        SELECT pm.meta_value as sku, COUNT(*) as count, GROUP_CONCAT(pm.post_id) as product_ids
-        FROM {$wpdb->postmeta} pm
-        INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
-        WHERE pm.meta_key = '_sku'
-        AND pm.meta_value != ''
-        AND pm.meta_value IS NOT NULL
-        AND p.post_type = 'product'
-        AND p.post_status = 'publish'
-        GROUP BY pm.meta_value
-        HAVING count > 1
-      ");
-    }
+    $results = $wpdb->get_results("
+      SELECT pm.meta_value as sku, COUNT(*) as count, GROUP_CONCAT(pm.post_id) as product_ids
+      FROM {$wpdb->postmeta} pm
+      INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
+      WHERE pm.meta_key = '_sku'
+      AND pm.meta_value != ''
+      AND pm.meta_value IS NOT NULL
+      AND p.post_type = 'product'
+      AND p.post_status = 'publish'
+      GROUP BY pm.meta_value
+      HAVING count > 1
+    ");
 
     $duplicates = [];
 
@@ -187,25 +169,17 @@ class SKU_Generator_Validator
   {
     global $wpdb;
 
-    if (SKU_Generator_Helpers::is_hpos_enabled()) {
-      $results = $wpdb->get_results($wpdb->prepare("
-        SELECT product_id, sku FROM {$wpdb->prefix}wc_product_meta_lookup
-        WHERE sku != '' AND sku IS NOT NULL
-        LIMIT %d OFFSET %d
-      ", $batch_size, $offset));
-    } else {
-      $results = $wpdb->get_results($wpdb->prepare("
-        SELECT pm.post_id as product_id, pm.meta_value as sku
-        FROM {$wpdb->postmeta} pm
-        INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
-        WHERE pm.meta_key = '_sku'
-        AND pm.meta_value != ''
-        AND pm.meta_value IS NOT NULL
-        AND p.post_type = 'product'
-        AND p.post_status = 'publish'
-        LIMIT %d OFFSET %d
-      ", $batch_size, $offset));
-    }
+    $results = $wpdb->get_results($wpdb->prepare("
+      SELECT pm.post_id as product_id, pm.meta_value as sku
+      FROM {$wpdb->postmeta} pm
+      INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
+      WHERE pm.meta_key = '_sku'
+      AND pm.meta_value != ''
+      AND pm.meta_value IS NOT NULL
+      AND p.post_type = 'product'
+      AND p.post_status = 'publish'
+      LIMIT %d OFFSET %d
+    ", $batch_size, $offset));
 
     $invalid_skus = [];
 

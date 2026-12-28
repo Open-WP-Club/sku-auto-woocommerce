@@ -274,19 +274,11 @@ class SKU_Generator_Ajax_Cleanup
       global $wpdb;
 
       // Remove empty or whitespace-only SKUs directly from database
-      if (SKU_Generator_Helpers::is_hpos_enabled()) {
-        $affected_rows = $wpdb->query("
-          UPDATE {$wpdb->prefix}wc_product_meta_lookup
-          SET sku = NULL
-          WHERE sku = '' OR sku IS NULL OR TRIM(sku) = ''
-        ");
-      } else {
-        $affected_rows = $wpdb->query("
-          DELETE FROM {$wpdb->postmeta}
-          WHERE meta_key = '_sku'
-          AND (meta_value = '' OR meta_value IS NULL OR TRIM(meta_value) = '')
-        ");
-      }
+      $affected_rows = $wpdb->query("
+        DELETE FROM {$wpdb->postmeta}
+        WHERE meta_key = '_sku'
+        AND (meta_value = '' OR meta_value IS NULL OR TRIM(meta_value) = '')
+      ");
 
       SKU_Generator_Helpers::debug_log("Cleanup: Cleaned up $affected_rows empty SKU fields");
 
