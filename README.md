@@ -224,7 +224,7 @@ Use the built-in debug functions to diagnose issues:
 
 ## System Requirements
 
-- WordPress: 6.7 or higher
+- WordPress: 6.8 or higher
 - WooCommerce: 9.0 or higher (tested up to 9.6)
 - PHP: 8.2 or higher
 - MySQL: 5.6 or higher
