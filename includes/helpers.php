@@ -74,12 +74,12 @@ class SKU_Generator_Helpers
    * @param int $offset Pagination offset
    * @return array<int> Product IDs
    */
-  public static function get_products_without_skus(int $offset = 0): array
+  public static function get_products_without_skus(int $after_id = 0): array
   {
     global $wpdb;
 
     $hpos_enabled = self::is_hpos_enabled();
-    self::debug_log("Getting products without SKUs at offset $offset, HPOS: " . ($hpos_enabled ? 'Yes' : 'No'));
+    self::debug_log("Getting products without SKUs after ID $after_id, HPOS: " . ($hpos_enabled ? 'Yes' : 'No'));
 
     if ($hpos_enabled) {
       // For HPOS, we need to check the product meta lookup table
@@ -89,8 +89,10 @@ class SKU_Generator_Helpers
         LEFT JOIN {$wpdb->prefix}wc_product_meta_lookup pml ON p.id = pml.product_id
         WHERE p.status = 'publish' 
         AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-        LIMIT %d OFFSET %d
-      ", self::$batch_size, $offset);
+        AND p.ID > %d
+        ORDER BY p.ID ASC
+        LIMIT %d
+      ", $after_id, self::$batch_size);
     } else {
       // For legacy, get all published products and then check their SKUs
       $query = $wpdb->prepare("
@@ -106,8 +108,10 @@ class SKU_Generator_Helpers
           AND pm.meta_value != '' 
           AND TRIM(pm.meta_value) != ''
         )
-        LIMIT %d OFFSET %d
-      ", self::$batch_size, $offset);
+        AND p.ID > %d
+        ORDER BY p.ID ASC
+        LIMIT %d
+      ", $after_id, self::$batch_size);
     }
 
     self::debug_log("Query: " . $query);
@@ -350,6 +354,35 @@ class SKU_Generator_Helpers
    * @since 2.0.0
    * @return int
    */
+  /**
+   * Share of published items of a type with an ID up to the given one, for
+   * the progress of a batch run that goes through IDs in order.
+   *
+   * @since 2.2.3
+   * @param string $post_type product or product_variation
+   * @param int $last_id Last ID processed
+   * @return int Percentage 0-100
+   */
+  public static function progress_up_to(string $post_type, int $last_id): int
+  {
+    global $wpdb;
+
+    $all = (int) $wpdb->get_var($wpdb->prepare(
+      "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish'",
+      $post_type
+    ));
+    if ($all === 0) {
+      return 100;
+    }
+    $done = (int) $wpdb->get_var($wpdb->prepare(
+      "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND ID <= %d",
+      $post_type,
+      $last_id
+    ));
+
+    return (int) min(100, round($done / $all * 100));
+  }
+
   public static function get_batch_size(): int
   {
     return self::$batch_size;
@@ -372,7 +405,7 @@ class SKU_Generator_Helpers
    * @param int $offset Pagination offset
    * @return array<int> Variation IDs
    */
-  public static function get_variations_without_skus(int $offset = 0): array
+  public static function get_variations_without_skus(int $after_id = 0): array
   {
     global $wpdb;
 
@@ -384,8 +417,10 @@ class SKU_Generator_Helpers
         WHERE p.post_type = 'product_variation'
         AND p.post_status = 'publish'
         AND (pml.sku IS NULL OR pml.sku = '' OR TRIM(pml.sku) = '')
-        LIMIT %d OFFSET %d
-      ", self::$batch_size, $offset));
+        AND p.ID > %d
+        ORDER BY p.ID ASC
+        LIMIT %d
+      ", $after_id, self::$batch_size));
     } else {
       $results = $wpdb->get_col($wpdb->prepare("
         SELECT p.ID
@@ -400,11 +435,13 @@ class SKU_Generator_Helpers
           AND pm.meta_value != ''
           AND TRIM(pm.meta_value) != ''
         )
-        LIMIT %d OFFSET %d
-      ", self::$batch_size, $offset));
+        AND p.ID > %d
+        ORDER BY p.ID ASC
+        LIMIT %d
+      ", $after_id, self::$batch_size));
     }
 
-    self::debug_log("Found " . count($results) . " variations without SKUs at offset $offset");
+    self::debug_log("Found " . count($results) . " variations without SKUs after ID $after_id");
 
     return array_map('intval', $results);
   }

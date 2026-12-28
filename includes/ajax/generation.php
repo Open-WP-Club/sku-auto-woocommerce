@@ -34,8 +34,11 @@ class SKU_Generator_Ajax_Generation
         return;
       }
 
+      // "offset" carries the last product ID done: products that get a SKU
+      // leave the "without SKU" list, so a numeric offset skipped a batch
+      // of them for every batch processed.
       $offset = isset($_POST['offset']) ? (int) $_POST['offset'] : 0;
-      SKU_Generator_Helpers::debug_log("Starting batch at offset $offset");
+      SKU_Generator_Helpers::debug_log("Starting batch after product ID $offset");
 
       $products_without_skus = SKU_Generator_Helpers::get_products_without_skus($offset);
       $total_products = SKU_Generator_Helpers::count_products_without_skus();
@@ -89,16 +92,14 @@ class SKU_Generator_Ajax_Generation
         }
       }
 
-      $batch_size = SKU_Generator_Helpers::get_batch_size();
-      $progress = $total_products > 0
-        ? min(100, round(($offset + $batch_size) / $total_products * 100))
-        : 100;
+      $last_id = (int) end($products_without_skus);
+      $progress = SKU_Generator_Helpers::progress_up_to('product', $last_id);
 
       SKU_Generator_Helpers::debug_log("Generated $generated_count product SKUs + $variations_count variation SKUs in this batch, progress: $progress%");
 
       wp_send_json_success([
         'complete' => false,
-        'offset' => $offset + $batch_size,
+        'offset' => $last_id,
         'progress' => $progress,
         'total' => $total_products,
         'generated_this_batch' => $generated_count,
@@ -128,8 +129,9 @@ class SKU_Generator_Ajax_Generation
         return;
       }
 
+      // "offset" carries the last variation ID done (see the product batches).
       $offset = isset($_POST['offset']) ? (int) $_POST['offset'] : 0;
-      SKU_Generator_Helpers::debug_log("Variation SKU generation: Starting batch at offset $offset");
+      SKU_Generator_Helpers::debug_log("Variation SKU generation: Starting batch after ID $offset");
 
       $variations_without_skus = SKU_Generator_Helpers::get_variations_without_skus($offset);
       $total_variations = SKU_Generator_Helpers::count_variations_without_skus();
@@ -251,16 +253,14 @@ class SKU_Generator_Ajax_Generation
         }
       }
 
-      $batch_size = SKU_Generator_Helpers::get_batch_size();
-      $progress = $total_variations > 0
-        ? min(100, round(($offset + $batch_size) / $total_variations * 100))
-        : 100;
+      $last_id = (int) end($variations_without_skus);
+      $progress = SKU_Generator_Helpers::progress_up_to('product_variation', $last_id);
 
       SKU_Generator_Helpers::debug_log("Generated $generated_count variation SKUs in this batch, progress: $progress%");
 
       wp_send_json_success([
         'complete' => false,
-        'offset' => $offset + $batch_size,
+        'offset' => $last_id,
         'progress' => $progress,
         'total' => $total_variations,
         'generated_this_batch' => $generated_count,
@@ -339,21 +339,8 @@ class SKU_Generator_Ajax_Generation
    */
   private function sanitize_attribute_for_sku(string $value): string
   {
-    $value = strtolower($value);
-
-    // Transliterate Cyrillic to Latin
-    $transliteration = [
-      'а' => 'a', 'б' => 'b', 'в' => 'v', 'г' => 'g', 'д' => 'd',
-      'е' => 'e', 'ж' => 'zh', 'з' => 'z', 'и' => 'i', 'й' => 'y',
-      'к' => 'k', 'л' => 'l', 'м' => 'm', 'н' => 'n', 'о' => 'o',
-      'п' => 'p', 'р' => 'r', 'с' => 's', 'т' => 't', 'у' => 'u',
-      'ф' => 'f', 'х' => 'h', 'ц' => 'ts', 'ч' => 'ch', 'ш' => 'sh',
-      'щ' => 'sht', 'ъ' => 'a', 'ь' => '', 'ю' => 'yu', 'я' => 'ya',
-    ];
-    $value = strtr($value, $transliteration);
-
-    $value = preg_replace('/[^a-z0-9_-]/', '', $value);
-
-    return substr($value, 0, 20);
+    // Same conversion as the generator: decodes "%d1%87..." slugs and
+    // transliterates Cyrillic and accents.
+    return substr(strtolower(SKU_Generator_Core::to_sku_text($value)), 0, 20);
   }
 }

@@ -66,7 +66,7 @@ class SKU_Generator_Core
       // Add date if enabled
       if (!empty($options['include_date']) && $options['include_date'] == '1') {
         $date_format = isset($options['date_format']) ? $options['date_format'] : 'Ymd';
-        $sku_parts[] = date($date_format);
+        $sku_parts[] = wp_date($date_format);
       }
 
       // Add product ID if enabled
@@ -104,14 +104,15 @@ class SKU_Generator_Core
       // Combine all parts with separator
       $sku = implode($separator, array_filter($sku_parts));
 
-      // Final validation to ensure SKU meets requirements
+      // Final validation to ensure SKU meets requirements. An invalid SKU
+      // is tried again (a bare `continue` would leave the loop with it).
       $validator = new SKU_Generator_Validator();
       $validation = $validator->validate_sku_format($sku);
-      if (!$validation['valid']) {
+      $format_ok = $validation['valid'];
+      if (!$format_ok) {
         SKU_Generator_Helpers::debug_log('Generated invalid SKU: ' . $sku . ' - Issues: ' . implode(', ', $validation['issues']));
-        continue;
       }
-    } while ($this->sku_exists($sku) && $attempts < $max_attempts);
+    } while ((!$format_ok || $this->sku_exists($sku)) && $attempts < $max_attempts);
 
     if ($attempts >= $max_attempts) {
       SKU_Generator_Helpers::debug_log('Failed to generate unique SKU after ' . $max_attempts . ' attempts');
@@ -223,7 +224,9 @@ class SKU_Generator_Core
       $slug = sanitize_title($product->get_name());
     }
 
-    $clean_slug = $this->sanitize_sku_part($slug);
+    // Slugs keep non-Latin letters URL-encoded ("%d1%87..."); transliterate
+    // them instead of keeping the hex digits.
+    $clean_slug = self::to_sku_text($slug);
 
     if (empty($clean_slug) || strlen($clean_slug) < 3) {
       return '';
@@ -428,10 +431,23 @@ class SKU_Generator_Core
    */
   private function sanitize_attribute_for_sku(string $value): string
   {
-    // Convert to lowercase
-    $value = strtolower($value);
+    return substr(strtolower(self::to_sku_text($value)), 0, 20);
+  }
 
-    // Transliterate common Cyrillic characters to Latin
+  /**
+   * Turn a name, slug or attribute value into SKU characters
+   *
+   * Decodes URL-encoded slugs, transliterates Cyrillic (Bulgarian, then
+   * Russian letters) and Latin accents, and keeps A-Z, a-z, 0-9, - and _.
+   *
+   * @since 2.2.3
+   * @param string $text Text to convert
+   * @return string SKU-safe text
+   */
+  public static function to_sku_text(string $text): string
+  {
+    $text = mb_strtolower(rawurldecode($text), 'UTF-8');
+
     $transliteration = [
       'а' => 'a', 'б' => 'b', 'в' => 'v', 'г' => 'g', 'д' => 'd',
       'е' => 'e', 'ж' => 'zh', 'з' => 'z', 'и' => 'i', 'й' => 'y',
@@ -439,14 +455,15 @@ class SKU_Generator_Core
       'п' => 'p', 'р' => 'r', 'с' => 's', 'т' => 't', 'у' => 'u',
       'ф' => 'f', 'х' => 'h', 'ц' => 'ts', 'ч' => 'ch', 'ш' => 'sh',
       'щ' => 'sht', 'ъ' => 'a', 'ь' => '', 'ю' => 'yu', 'я' => 'ya',
+      'ё' => 'yo', 'ы' => 'y', 'э' => 'e', 'і' => 'i', 'ї' => 'yi', 'є' => 'ye', 'ґ' => 'g',
     ];
-    $value = strtr($value, $transliteration);
+    $text = remove_accents(strtr($text, $transliteration));
 
-    // Remove any remaining non-alphanumeric characters except hyphens and underscores
-    $value = preg_replace('/[^a-z0-9_-]/', '', $value);
+    $text = preg_replace('/[\s.]+/', '-', $text);
+    $text = preg_replace('/[^a-z0-9_-]/', '', $text);
+    $text = preg_replace('/-{2,}/', '-', $text);
 
-    // Limit length
-    return substr($value, 0, 20);
+    return trim($text, '-_');
   }
 
   /**

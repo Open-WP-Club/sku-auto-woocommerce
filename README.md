@@ -111,6 +111,8 @@ Permalink: awesome-gaming-mouse-pro
 Result: PROD-awesome-gaming-mouse-pro-2026
 ```
 
+Cyrillic names and attribute values are transliterated: "Червена чаша" in red gives `chervena-chasha-cherven`.
+
 ### Category + Date SKUs
 
 ```
