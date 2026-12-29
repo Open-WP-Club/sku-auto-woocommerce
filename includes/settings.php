@@ -31,6 +31,30 @@ class SKU_Generator_Settings
       'default' => $this->get_default_options(),
     ]);
 
+    register_setting(
+      'sku_generator_options',
+      'sku_generator_keep_data',
+      array(
+        'type'              => 'string',
+        'default'           => 'no',
+        'sanitize_callback' => static fn( $value ) => 'yes' === $value ? 'yes' : 'no',
+      )
+    );
+    add_settings_field(
+      'sku_generator_keep_data',
+      __( 'Uninstall', 'sku-generator' ),
+      static function () {
+        printf(
+          '<label><input type="checkbox" name="sku_generator_keep_data" value="yes" %1$s /> %2$s</label><p class="description">%3$s</p>',
+          checked( 'yes', get_option( 'sku_generator_keep_data' ), false ),
+          esc_html__( 'Keep data when the plugin is deleted', 'sku-generator' ),
+          esc_html__( 'When unticked, deleting the plugin from the Plugins screen also removes its settings and data.', 'sku-generator' )
+        );
+      },
+      'sku-generator',
+      'sku_generator_main'
+    );
+
     add_settings_section(
       'sku_generator_main',
       __('SKU Generator Settings', 'sku-generator'),
