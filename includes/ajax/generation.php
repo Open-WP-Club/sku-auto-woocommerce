@@ -9,331 +9,338 @@
  * @since 2.0.0
  */
 
-defined('ABSPATH') || exit;
+defined( 'ABSPATH' ) || exit;
 
-class SKU_Generator_Ajax_Generation
-{
-  public function __construct()
-  {
-    add_action('wp_ajax_generate_bulk_skus', [$this, 'ajax_generate_bulk_skus']);
-    add_action('wp_ajax_generate_variation_skus', [$this, 'ajax_generate_variation_skus']);
-  }
+class SKU_Generator_Ajax_Generation {
 
-  /**
-   * Handle bulk SKU generation AJAX request
-   *
-   * @since 2.0.0
-   */
-  public function ajax_generate_bulk_skus(): void
-  {
-    try {
-      check_ajax_referer('sku_generator_nonce', 'nonce');
+	public function __construct() {
+		add_action( 'wp_ajax_generate_bulk_skus', [ $this, 'ajax_generate_bulk_skus' ] );
+		add_action( 'wp_ajax_generate_variation_skus', [ $this, 'ajax_generate_variation_skus' ] );
+	}
 
-      if (!current_user_can('manage_woocommerce')) {
-        wp_send_json_error(__('Insufficient permissions', 'sku-generator'));
-        return;
-      }
+	/**
+	 * Handle bulk SKU generation AJAX request
+	 *
+	 * @since 2.0.0
+	 */
+	public function ajax_generate_bulk_skus(): void {
+		try {
+			check_ajax_referer( 'sku_generator_nonce', 'nonce' );
 
-      // "offset" carries the last product ID done: products that get a SKU
-      // leave the "without SKU" list, so a numeric offset skipped a batch
-      // of them for every batch processed.
-      $offset = isset($_POST['offset']) ? (int) $_POST['offset'] : 0;
-      SKU_Generator_Helpers::debug_log("Starting batch after product ID $offset");
+			if ( ! current_user_can( 'manage_woocommerce' ) ) {
+				wp_send_json_error( __( 'Insufficient permissions', 'sku-generator' ) );
+				return;
+			}
 
-      $products_without_skus = SKU_Generator_Helpers::get_products_without_skus($offset);
-      $total_products = SKU_Generator_Helpers::count_products_without_skus();
+			// "offset" carries the last product ID done: products that get a SKU
+			// leave the "without SKU" list, so a numeric offset skipped a batch
+			// of them for every batch processed.
+			$offset = isset( $_POST['offset'] ) ? (int) $_POST['offset'] : 0;
+			SKU_Generator_Helpers::debug_log( "Starting batch after product ID $offset" );
 
-      SKU_Generator_Helpers::debug_log("Found " . count($products_without_skus) . " products without SKUs in this batch");
+			$products_without_skus = SKU_Generator_Helpers::get_products_without_skus( $offset );
+			$total_products        = SKU_Generator_Helpers::count_products_without_skus();
 
-      if (empty($products_without_skus)) {
-        wp_send_json_success([
-          'complete' => true,
-          'message' => __('All SKUs generated successfully!', 'sku-generator'),
-        ]);
-        return;
-      }
+			SKU_Generator_Helpers::debug_log( 'Found ' . count( $products_without_skus ) . ' products without SKUs in this batch' );
 
-      $generator = new SKU_Generator_Core();
-      $generated_count = 0;
-      $variations_count = 0;
+			if ( empty( $products_without_skus ) ) {
+				wp_send_json_success(
+					[
+						'complete' => true,
+						'message'  => __( 'All SKUs generated successfully!', 'sku-generator' ),
+					]
+				);
+				return;
+			}
 
-      foreach ($products_without_skus as $product_id) {
-        $product = wc_get_product($product_id);
+			$generator        = new SKU_Generator_Core();
+			$generated_count  = 0;
+			$variations_count = 0;
 
-        if (!$product) {
-          SKU_Generator_Helpers::debug_log("Could not load product ID $product_id");
-          continue;
-        }
+			foreach ( $products_without_skus as $product_id ) {
+				$product = wc_get_product( $product_id );
 
-        $current_sku = $product->get_sku();
-        if (!empty($current_sku)) {
-          SKU_Generator_Helpers::debug_log("Product ID $product_id already has SKU: '$current_sku'");
+				if ( ! $product ) {
+					SKU_Generator_Helpers::debug_log( "Could not load product ID $product_id" );
+					continue;
+				}
 
-          // Even if parent has SKU, check and generate for variations
-          if ($product instanceof \WC_Product_Variable) {
-            $var_count = $generator->generate_variation_skus($product, $current_sku);
-            $variations_count += $var_count;
-          }
-          continue;
-        }
+				$current_sku = $product->get_sku();
+				if ( ! empty( $current_sku ) ) {
+					SKU_Generator_Helpers::debug_log( "Product ID $product_id already has SKU: '$current_sku'" );
 
-        $sku = $generator->generate_unique_sku($product);
-        $product->set_sku($sku);
-        $product->save();
-        $generated_count++;
+					// Even if parent has SKU, check and generate for variations
+					if ( $product instanceof \WC_Product_Variable ) {
+						$var_count         = $generator->generate_variation_skus( $product, $current_sku );
+						$variations_count += $var_count;
+					}
+					continue;
+				}
 
-        SKU_Generator_Helpers::debug_log("Generated SKU '$sku' for product ID $product_id");
+				$sku = $generator->generate_unique_sku( $product );
+				$product->set_sku( $sku );
+				$product->save();
+				++$generated_count;
 
-        // If this is a variable product, generate SKUs for variations
-        if ($product instanceof \WC_Product_Variable) {
-          $var_count = $generator->generate_variation_skus($product, $sku);
-          $variations_count += $var_count;
-          SKU_Generator_Helpers::debug_log("Generated $var_count variation SKUs for product ID $product_id");
-        }
-      }
+				SKU_Generator_Helpers::debug_log( "Generated SKU '$sku' for product ID $product_id" );
 
-      $last_id = (int) end($products_without_skus);
-      $progress = SKU_Generator_Helpers::progress_up_to('product', $last_id);
+				// If this is a variable product, generate SKUs for variations
+				if ( $product instanceof \WC_Product_Variable ) {
+					$var_count         = $generator->generate_variation_skus( $product, $sku );
+					$variations_count += $var_count;
+					SKU_Generator_Helpers::debug_log( "Generated $var_count variation SKUs for product ID $product_id" );
+				}
+			}
 
-      SKU_Generator_Helpers::debug_log("Generated $generated_count product SKUs + $variations_count variation SKUs in this batch, progress: $progress%");
+			$last_id  = (int) end( $products_without_skus );
+			$progress = SKU_Generator_Helpers::progress_up_to( 'product', $last_id );
 
-      wp_send_json_success([
-        'complete' => false,
-        'offset' => $last_id,
-        'progress' => $progress,
-        'total' => $total_products,
-        'generated_this_batch' => $generated_count,
-        'variations_this_batch' => $variations_count,
-      ]);
-    } catch (\Exception $e) {
-      SKU_Generator_Helpers::debug_log('Generation Error: ' . $e->getMessage());
-      wp_send_json_error(__('Generation error: ', 'sku-generator') . $e->getMessage());
-    }
-  }
+			SKU_Generator_Helpers::debug_log( "Generated $generated_count product SKUs + $variations_count variation SKUs in this batch, progress: $progress%" );
 
-  /**
-   * Handle variation SKU generation AJAX request
-   *
-   * Generates SKUs for variations based on their parent product SKU.
-   * Format: parent_sku-1, parent_sku-2, etc.
-   *
-   * @since 2.1.0
-   */
-  public function ajax_generate_variation_skus(): void
-  {
-    try {
-      check_ajax_referer('sku_generator_nonce', 'nonce');
+			wp_send_json_success(
+				[
+					'complete'              => false,
+					'offset'                => $last_id,
+					'progress'              => $progress,
+					'total'                 => $total_products,
+					'generated_this_batch'  => $generated_count,
+					'variations_this_batch' => $variations_count,
+				]
+			);
+		} catch ( \Exception $e ) {
+			SKU_Generator_Helpers::debug_log( 'Generation Error: ' . $e->getMessage() );
+			wp_send_json_error( __( 'Generation error: ', 'sku-generator' ) . $e->getMessage() );
+		}
+	}
 
-      if (!current_user_can('manage_woocommerce')) {
-        wp_send_json_error(__('Insufficient permissions', 'sku-generator'));
-        return;
-      }
+	/**
+	 * Handle variation SKU generation AJAX request
+	 *
+	 * Generates SKUs for variations based on their parent product SKU.
+	 * Format: parent_sku-1, parent_sku-2, etc.
+	 *
+	 * @since 2.1.0
+	 */
+	public function ajax_generate_variation_skus(): void {
+		try {
+			check_ajax_referer( 'sku_generator_nonce', 'nonce' );
 
-      // "offset" carries the last variation ID done (see the product batches).
-      $offset = isset($_POST['offset']) ? (int) $_POST['offset'] : 0;
-      SKU_Generator_Helpers::debug_log("Variation SKU generation: Starting batch after ID $offset");
+			if ( ! current_user_can( 'manage_woocommerce' ) ) {
+				wp_send_json_error( __( 'Insufficient permissions', 'sku-generator' ) );
+				return;
+			}
 
-      $variations_without_skus = SKU_Generator_Helpers::get_variations_without_skus($offset);
-      $total_variations = SKU_Generator_Helpers::count_variations_without_skus();
+			// "offset" carries the last variation ID done (see the product batches).
+			$offset = isset( $_POST['offset'] ) ? (int) $_POST['offset'] : 0;
+			SKU_Generator_Helpers::debug_log( "Variation SKU generation: Starting batch after ID $offset" );
 
-      SKU_Generator_Helpers::debug_log("Found " . count($variations_without_skus) . " variations without SKUs in this batch");
+			$variations_without_skus = SKU_Generator_Helpers::get_variations_without_skus( $offset );
+			$total_variations        = SKU_Generator_Helpers::count_variations_without_skus();
 
-      if (empty($variations_without_skus)) {
-        wp_send_json_success([
-          'complete' => true,
-          'message' => __('All variation SKUs generated successfully!', 'sku-generator'),
-        ]);
-        return;
-      }
+			SKU_Generator_Helpers::debug_log( 'Found ' . count( $variations_without_skus ) . ' variations without SKUs in this batch' );
 
-      $generator = new SKU_Generator_Core();
-      $options = get_option('sku_generator_options', []);
-      $separator = $options['separator'] ?? '-';
-      $copy_to_gtin = $options['copy_to_gtin'] ?? '0';
-      $generated_count = 0;
+			if ( empty( $variations_without_skus ) ) {
+				wp_send_json_success(
+					[
+						'complete' => true,
+						'message'  => __( 'All variation SKUs generated successfully!', 'sku-generator' ),
+					]
+				);
+				return;
+			}
 
-      // Group variations by parent
-      $parent_variations = [];
-      foreach ($variations_without_skus as $variation_id) {
-        $parent_id = SKU_Generator_Helpers::get_variation_parent_id($variation_id);
-        if ($parent_id) {
-          if (!isset($parent_variations[$parent_id])) {
-            $parent_variations[$parent_id] = [];
-          }
-          $parent_variations[$parent_id][] = $variation_id;
-        }
-      }
+			$generator       = new SKU_Generator_Core();
+			$options         = get_option( 'sku_generator_options', [] );
+			$separator       = $options['separator'] ?? '-';
+			$copy_to_gtin    = $options['copy_to_gtin'] ?? '0';
+			$generated_count = 0;
 
-      // Process each parent's variations
-      foreach ($parent_variations as $parent_id => $variation_ids) {
-        $parent_product = wc_get_product($parent_id);
+			// Group variations by parent
+			$parent_variations = [];
+			foreach ( $variations_without_skus as $variation_id ) {
+				$parent_id = SKU_Generator_Helpers::get_variation_parent_id( $variation_id );
+				if ( $parent_id ) {
+					if ( ! isset( $parent_variations[ $parent_id ] ) ) {
+						$parent_variations[ $parent_id ] = [];
+					}
+					$parent_variations[ $parent_id ][] = $variation_id;
+				}
+			}
 
-        if (!$parent_product) {
-          continue;
-        }
+			// Process each parent's variations
+			foreach ( $parent_variations as $parent_id => $variation_ids ) {
+				$parent_product = wc_get_product( $parent_id );
 
-        $parent_sku = $parent_product->get_sku();
+				if ( ! $parent_product ) {
+					continue;
+				}
 
-        // Generate parent SKU if it doesn't exist
-        if (empty($parent_sku)) {
-          $parent_sku = $generator->generate_unique_sku($parent_product);
-          $parent_product->set_sku($parent_sku);
-          $parent_product->save();
-          SKU_Generator_Helpers::debug_log("Generated parent SKU '$parent_sku' for product ID $parent_id");
-        }
+				$parent_sku = $parent_product->get_sku();
 
-        // Get existing variation numbers to continue numbering
-        $all_variations = $parent_product instanceof \WC_Product_Variable
-          ? $parent_product->get_children()
-          : [];
+				// Generate parent SKU if it doesn't exist
+				if ( empty( $parent_sku ) ) {
+					$parent_sku = $generator->generate_unique_sku( $parent_product );
+					$parent_product->set_sku( $parent_sku );
+					$parent_product->save();
+					SKU_Generator_Helpers::debug_log( "Generated parent SKU '$parent_sku' for product ID $parent_id" );
+				}
 
-        $existing_numbers = [];
-        foreach ($all_variations as $var_id) {
-          $var = wc_get_product($var_id);
-          if ($var) {
-            $var_sku = $var->get_sku();
-            if (!empty($var_sku) && str_starts_with($var_sku, $parent_sku . $separator)) {
-              $suffix = substr($var_sku, strlen($parent_sku . $separator));
-              if (is_numeric($suffix)) {
-                $existing_numbers[] = (int) $suffix;
-              }
-            }
-          }
-        }
+				// Get existing variation numbers to continue numbering
+				$all_variations = $parent_product instanceof \WC_Product_Variable
+				? $parent_product->get_children()
+				: [];
 
-        $next_number = empty($existing_numbers) ? 1 : max($existing_numbers) + 1;
-        $variation_sku_mode = $options['variation_sku_mode'] ?? 'numeric';
+				$existing_numbers = [];
+				foreach ( $all_variations as $var_id ) {
+					$var = wc_get_product( $var_id );
+					if ( $var ) {
+						$var_sku = $var->get_sku();
+						if ( ! empty( $var_sku ) && str_starts_with( $var_sku, $parent_sku . $separator ) ) {
+								$suffix = substr( $var_sku, strlen( $parent_sku . $separator ) );
+							if ( is_numeric( $suffix ) ) {
+								$existing_numbers[] = (int) $suffix;
+							}
+						}
+					}
+				}
 
-        // Generate SKUs for variations without SKUs
-        foreach ($variation_ids as $variation_id) {
-          $variation = wc_get_product($variation_id);
+				$next_number        = empty( $existing_numbers ) ? 1 : max( $existing_numbers ) + 1;
+				$variation_sku_mode = $options['variation_sku_mode'] ?? 'numeric';
 
-          if (!$variation || !$variation instanceof \WC_Product_Variation) {
-            continue;
-          }
+				// Generate SKUs for variations without SKUs
+				foreach ( $variation_ids as $variation_id ) {
+					$variation = wc_get_product( $variation_id );
 
-          // Generate variation SKU based on mode
-          if ($variation_sku_mode === 'attributes') {
-            $attribute_suffix = $this->get_variation_attributes_suffix($variation, $separator);
-            if (!empty($attribute_suffix)) {
-              $variation_sku = $parent_sku . $separator . $attribute_suffix;
-            } else {
-              // Fallback to numeric if no attributes found
-              $variation_sku = $parent_sku . $separator . $next_number;
-            }
-          } else {
-            // Numeric mode
-            $variation_sku = $parent_sku . $separator . $next_number;
-          }
+					if ( ! $variation || ! $variation instanceof \WC_Product_Variation ) {
+						continue;
+					}
 
-          // Ensure uniqueness
-          $attempt = 0;
-          $base_sku = $variation_sku;
-          while ($this->sku_exists_check($variation_sku) && $attempt < 100) {
-            $attempt++;
-            if ($variation_sku_mode === 'attributes') {
-              $variation_sku = $base_sku . $separator . $attempt;
-            } else {
-              $next_number++;
-              $variation_sku = $parent_sku . $separator . $next_number;
-            }
-          }
+					// Generate variation SKU based on mode
+					if ( $variation_sku_mode === 'attributes' ) {
+						$attribute_suffix = $this->get_variation_attributes_suffix( $variation, $separator );
+						if ( ! empty( $attribute_suffix ) ) {
+							$variation_sku = $parent_sku . $separator . $attribute_suffix;
+						} else {
+							// Fallback to numeric if no attributes found
+							$variation_sku = $parent_sku . $separator . $next_number;
+						}
+					} else {
+						// Numeric mode
+						$variation_sku = $parent_sku . $separator . $next_number;
+					}
 
-          $variation->set_sku($variation_sku);
+					// Ensure uniqueness
+					$attempt  = 0;
+					$base_sku = $variation_sku;
+					while ( $this->sku_exists_check( $variation_sku ) && $attempt < 100 ) {
+						++$attempt;
+						if ( $variation_sku_mode === 'attributes' ) {
+							$variation_sku = $base_sku . $separator . $attempt;
+						} else {
+							++$next_number;
+							$variation_sku = $parent_sku . $separator . $next_number;
+						}
+					}
 
-          if ($copy_to_gtin === '1') {
-            $generator->copy_sku_to_gtin_public($variation, $variation_sku);
-          }
+					$variation->set_sku( $variation_sku );
 
-          $variation->save();
-          $generated_count++;
-          $next_number++;
+					if ( $copy_to_gtin === '1' ) {
+						$generator->copy_sku_to_gtin_public( $variation, $variation_sku );
+					}
 
-          SKU_Generator_Helpers::debug_log("Generated variation SKU '$variation_sku' for variation ID $variation_id");
-        }
-      }
+					$variation->save();
+					++$generated_count;
+					++$next_number;
 
-      $last_id = (int) end($variations_without_skus);
-      $progress = SKU_Generator_Helpers::progress_up_to('product_variation', $last_id);
+					SKU_Generator_Helpers::debug_log( "Generated variation SKU '$variation_sku' for variation ID $variation_id" );
+				}
+			}
 
-      SKU_Generator_Helpers::debug_log("Generated $generated_count variation SKUs in this batch, progress: $progress%");
+			$last_id  = (int) end( $variations_without_skus );
+			$progress = SKU_Generator_Helpers::progress_up_to( 'product_variation', $last_id );
 
-      wp_send_json_success([
-        'complete' => false,
-        'offset' => $last_id,
-        'progress' => $progress,
-        'total' => $total_variations,
-        'generated_this_batch' => $generated_count,
-      ]);
-    } catch (\Exception $e) {
-      SKU_Generator_Helpers::debug_log('Variation Generation Error: ' . $e->getMessage());
-      wp_send_json_error(__('Generation error: ', 'sku-generator') . $e->getMessage());
-    }
-  }
+			SKU_Generator_Helpers::debug_log( "Generated $generated_count variation SKUs in this batch, progress: $progress%" );
 
-  /**
-   * Check if SKU exists
-   *
-   * @since 2.1.0
-   * @param string $sku SKU to check
-   * @return bool
-   */
-  private function sku_exists_check(string $sku): bool
-  {
-    global $wpdb;
+			wp_send_json_success(
+				[
+					'complete'             => false,
+					'offset'               => $last_id,
+					'progress'             => $progress,
+					'total'                => $total_variations,
+					'generated_this_batch' => $generated_count,
+				]
+			);
+		} catch ( \Exception $e ) {
+			SKU_Generator_Helpers::debug_log( 'Variation Generation Error: ' . $e->getMessage() );
+			wp_send_json_error( __( 'Generation error: ', 'sku-generator' ) . $e->getMessage() );
+		}
+	}
 
-    $exists = $wpdb->get_var($wpdb->prepare("
+	/**
+	 * Check if SKU exists
+	 *
+	 * @since 2.1.0
+	 * @param string $sku SKU to check
+	 * @return bool
+	 */
+	private function sku_exists_check( string $sku ): bool {
+		global $wpdb;
+
+		$exists = $wpdb->get_var(
+			$wpdb->prepare(
+				"
       SELECT COUNT(*) FROM {$wpdb->postmeta}
       WHERE meta_key = '_sku' AND meta_value = %s
-    ", $sku));
+    ",
+				$sku
+			)
+		);
 
-    return $exists > 0;
-  }
+		return $exists > 0;
+	}
 
-  /**
-   * Get variation attributes as SKU suffix
-   *
-   * @since 2.2.0
-   * @param \WC_Product_Variation $variation The variation product
-   * @param string $separator Separator character
-   * @return string Attribute-based suffix
-   */
-  private function get_variation_attributes_suffix(\WC_Product_Variation $variation, string $separator): string
-  {
-    $attributes = $variation->get_attributes();
+	/**
+	 * Get variation attributes as SKU suffix
+	 *
+	 * @since 2.2.0
+	 * @param \WC_Product_Variation $variation The variation product
+	 * @param string $separator Separator character
+	 * @return string Attribute-based suffix
+	 */
+	private function get_variation_attributes_suffix( \WC_Product_Variation $variation, string $separator ): string {
+		$attributes = $variation->get_attributes();
 
-    if (empty($attributes)) {
-      return '';
-    }
+		if ( empty( $attributes ) ) {
+			return '';
+		}
 
-    $suffix_parts = [];
+		$suffix_parts = [];
 
-    foreach ($attributes as $attribute_name => $attribute_value) {
-      if (empty($attribute_value)) {
-        continue;
-      }
+		foreach ( $attributes as $attribute_name => $attribute_value ) {
+			if ( empty( $attribute_value ) ) {
+				continue;
+			}
 
-      $clean_value = $this->sanitize_attribute_for_sku($attribute_value);
+			$clean_value = $this->sanitize_attribute_for_sku( $attribute_value );
 
-      if (!empty($clean_value)) {
-        $suffix_parts[] = $clean_value;
-      }
-    }
+			if ( ! empty( $clean_value ) ) {
+				$suffix_parts[] = $clean_value;
+			}
+		}
 
-    return implode($separator, $suffix_parts);
-  }
+		return implode( $separator, $suffix_parts );
+	}
 
-  /**
-   * Sanitize an attribute value for use in SKU
-   *
-   * @since 2.2.0
-   * @param string $value Raw attribute value
-   * @return string Sanitized value
-   */
-  private function sanitize_attribute_for_sku(string $value): string
-  {
-    // Same conversion as the generator: decodes "%d1%87..." slugs and
-    // transliterates Cyrillic and accents.
-    return substr(strtolower(SKU_Generator_Core::to_sku_text($value)), 0, 20);
-  }
+	/**
+	 * Sanitize an attribute value for use in SKU
+	 *
+	 * @since 2.2.0
+	 * @param string $value Raw attribute value
+	 * @return string Sanitized value
+	 */
+	private function sanitize_attribute_for_sku( string $value ): string {
+		// Same conversion as the generator: decodes "%d1%87..." slugs and
+		// transliterates Cyrillic and accents.
+		return substr( strtolower( SKU_Generator_Core::to_sku_text( $value ) ), 0, 20 );
+	}
 }

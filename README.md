@@ -247,7 +247,7 @@ Clearly labelled promotional campaigns, separate from our supporters.
 
 ## License
 
-This plugin is licensed under the Apache License 2.0. See the LICENSE file for complete terms.
+This plugin is licensed under the GPL v2 or later. See the LICENSE file for complete terms.
 
 ## Support
 

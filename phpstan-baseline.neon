@@ -1,0 +1,295 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Function wc_get_product not found\.$#'
+			identifier: function.notFound
+			count: 3
+			path: includes/ajax/cleanup.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 4
+			path: includes/ajax/cleanup.php
+
+		-
+			message: '#^Function wc_get_product not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: includes/ajax/debug.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 2
+			path: includes/ajax/debug.php
+
+		-
+			message: '#^Call to method get_attributes\(\) on an unknown class WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Call to method get_children\(\) on an unknown class WC_Product_Variable\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Call to method save\(\) on an unknown class WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Call to method set_sku\(\) on an unknown class WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Class WC_Product_Variable not found\.$#'
+			identifier: class.notFound
+			count: 3
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Class WC_Product_Variation not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Function wc_get_product not found\.$#'
+			identifier: function.notFound
+			count: 4
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Parameter \#1 \$product of method SKU_Generator_Core\:\:copy_sku_to_gtin_public\(\) expects WC_Product, WC_Product_Variation given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Parameter \$variation of method SKU_Generator_Ajax_Generation\:\:get_variation_attributes_suffix\(\) has invalid type WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 2
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 4
+			path: includes/ajax/generation.php
+
+		-
+			message: '#^Function wc_get_product not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: includes/ajax/gtin.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: includes/ajax/gtin.php
+
+		-
+			message: '#^Function wc_get_product not found\.$#'
+			identifier: function.notFound
+			count: 3
+			path: includes/ajax/validation.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 3
+			path: includes/ajax/validation.php
+
+		-
+			message: '#^Call to method get_attributes\(\) on an unknown class WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method get_children\(\) on an unknown class WC_Product_Variable\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method get_id\(\) on an unknown class WC_Product\.$#'
+			identifier: class.notFound
+			count: 6
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method get_id\(\) on an unknown class WC_Product_Variable\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method get_meta\(\) on an unknown class WC_Product\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method get_name\(\) on an unknown class WC_Product\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method get_sku\(\) on an unknown class WC_Product_Variable\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method get_sku\(\) on an unknown class WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method save\(\) on an unknown class WC_Product_Variable\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method save\(\) on an unknown class WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method set_sku\(\) on an unknown class WC_Product_Variable\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method set_sku\(\) on an unknown class WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Call to method update_meta_data\(\) on an unknown class WC_Product\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Class WC_Product_Variable not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Class WC_Product_Variation not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Function wc_get_product not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \#1 \$product of method SKU_Generator_Core\:\:copy_sku_to_gtin_public\(\) expects WC_Product, WC_Product_Variation given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \#1 \$product of method SKU_Generator_Core\:\:generate_unique_sku\(\) expects WC_Product\|null, WC_Product_Variable given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \$parent_product of method SKU_Generator_Core\:\:generate_variation_skus\(\) has invalid type WC_Product_Variable\.$#'
+			identifier: class.notFound
+			count: 2
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \$product of method SKU_Generator_Core\:\:copy_sku_to_gtin\(\) has invalid type WC_Product\.$#'
+			identifier: class.notFound
+			count: 2
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \$product of method SKU_Generator_Core\:\:copy_sku_to_gtin_public\(\) has invalid type WC_Product\.$#'
+			identifier: class.notFound
+			count: 2
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \$product of method SKU_Generator_Core\:\:generate_unique_sku\(\) has invalid type WC_Product\.$#'
+			identifier: class.notFound
+			count: 2
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \$product of method SKU_Generator_Core\:\:get_category_part\(\) has invalid type WC_Product\.$#'
+			identifier: class.notFound
+			count: 2
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \$product of method SKU_Generator_Core\:\:get_permalink_part\(\) has invalid type WC_Product\.$#'
+			identifier: class.notFound
+			count: 2
+			path: includes/generator.php
+
+		-
+			message: '#^Parameter \$variation of method SKU_Generator_Core\:\:get_variation_attributes_suffix\(\) has invalid type WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 2
+			path: includes/generator.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''Automattic…'' and ''custom_orders_table…'' will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: includes/helpers.php
+
+		-
+			message: '#^Call to method get_parent_id\(\) on an unknown class WC_Product_Variation\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/helpers.php
+
+		-
+			message: '#^Class WC_Product_Variation not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/helpers.php
+
+		-
+			message: '#^Function wc_get_product not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: includes/helpers.php
+
+		-
+			message: '#^PHPDoc tag @param references unknown parameter\: \$offset$#'
+			identifier: parameter.notFound
+			count: 2
+			path: includes/helpers.php
+
+		-
+			message: '#^Function wc_get_product not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: includes/validator.php

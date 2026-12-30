@@ -1,107 +1,108 @@
 <?php
 
-defined('ABSPATH') || exit;
+defined( 'ABSPATH' ) || exit;
 
-class SKU_Generator_Ajax_GTIN
-{
-  public function __construct()
-  {
-    add_action('wp_ajax_copy_skus_to_gtin', array($this, 'ajax_copy_skus_to_gtin'));
-  }
+class SKU_Generator_Ajax_GTIN {
 
-  public function ajax_copy_skus_to_gtin()
-  {
-    try {
-      check_ajax_referer('sku_generator_nonce', 'nonce');
+	public function __construct() {
+		add_action( 'wp_ajax_copy_skus_to_gtin', array( $this, 'ajax_copy_skus_to_gtin' ) );
+	}
 
-      if (!current_user_can('manage_woocommerce')) {
-        wp_send_json_error('Insufficient permissions');
-        return;
-      }
+	public function ajax_copy_skus_to_gtin() {
+		try {
+			check_ajax_referer( 'sku_generator_nonce', 'nonce' );
 
-      $offset = isset($_POST['offset']) ? intval($_POST['offset']) : 0;
+			if ( ! current_user_can( 'manage_woocommerce' ) ) {
+				wp_send_json_error( 'Insufficient permissions' );
+				return;
+			}
 
-      if ($offset === 0) {
-        $total_products = SKU_Generator_Helpers::count_products_with_skus();
-        set_transient('sku_gtin_copy_total', $total_products, 300);
-      } else {
-        $total_products = get_transient('sku_gtin_copy_total') ?: 100;
-      }
+			$offset = isset( $_POST['offset'] ) ? intval( $_POST['offset'] ) : 0;
 
-      $product_ids = SKU_Generator_Helpers::get_products_with_skus($offset);
-      $copied_count = 0;
+			if ( $offset === 0 ) {
+				$total_products = SKU_Generator_Helpers::count_products_with_skus();
+				set_transient( 'sku_gtin_copy_total', $total_products, 300 );
+			} else {
+				$total_products = get_transient( 'sku_gtin_copy_total' ) ?: 100;
+			}
 
-      foreach ($product_ids as $product_id) {
-        $product = wc_get_product($product_id);
-        if (!$product) {
-          continue;
-        }
+			$product_ids  = SKU_Generator_Helpers::get_products_with_skus( $offset );
+			$copied_count = 0;
 
-        $sku = $product->get_sku();
-        if (empty($sku)) {
-          continue;
-        }
+			foreach ( $product_ids as $product_id ) {
+				$product = wc_get_product( $product_id );
+				if ( ! $product ) {
+					continue;
+				}
 
-        $this->copy_sku_to_gtin_field($product, $sku);
-        $product->save();
-        $copied_count++;
+				$sku = $product->get_sku();
+				if ( empty( $sku ) ) {
+					continue;
+				}
 
-        error_log("GTIN Copy: Copied SKU '$sku' to GTIN field for product ID $product_id");
-      }
+				$this->copy_sku_to_gtin_field( $product, $sku );
+				$product->save();
+				++$copied_count;
 
-      $batch_size = SKU_Generator_Helpers::get_batch_size();
-      $progress = $total_products > 0 ? min(100, round(($offset + $batch_size) / $total_products * 100)) : 100;
+				error_log( "GTIN Copy: Copied SKU '$sku' to GTIN field for product ID $product_id" );
+			}
 
-      if (count($product_ids) < $batch_size || $progress >= 100) {
-        delete_transient('sku_gtin_copy_total');
+			$batch_size = SKU_Generator_Helpers::get_batch_size();
+			$progress   = $total_products > 0 ? min( 100, round( ( $offset + $batch_size ) / $total_products * 100 ) ) : 100;
 
-        wp_send_json_success(array(
-          'complete' => true,
-          /* translators: %d: number of products whose SKU was copied to the GTIN field. */
-          'message' => sprintf(__('Copied SKUs to GTIN fields for %d products!', 'sku-generator'), $copied_count),
-          'progress' => 100
-        ));
-      } else {
-        wp_send_json_success(array(
-          'complete' => false,
-          'offset' => $offset + $batch_size,
-          'progress' => $progress,
-          'total' => $total_products,
-          'copied_this_batch' => $copied_count
-        ));
-      }
-    } catch (Exception $e) {
-      error_log('SKU to GTIN Copy Error: ' . $e->getMessage());
-      wp_send_json_error('Copy error: ' . $e->getMessage());
-    }
-  }
+			if ( count( $product_ids ) < $batch_size || $progress >= 100 ) {
+				delete_transient( 'sku_gtin_copy_total' );
 
-  private function copy_sku_to_gtin_field($product, $sku)
-  {
-    if (!$product) {
-      return;
-    }
+				wp_send_json_success(
+					array(
+						'complete' => true,
+						/* translators: %d: number of products whose SKU was copied to the GTIN field. */
+						'message'  => sprintf( __( 'Copied SKUs to GTIN fields for %d products!', 'sku-generator' ), $copied_count ),
+						'progress' => 100,
+					)
+				);
+			} else {
+				wp_send_json_success(
+					array(
+						'complete'          => false,
+						'offset'            => $offset + $batch_size,
+						'progress'          => $progress,
+						'total'             => $total_products,
+						'copied_this_batch' => $copied_count,
+					)
+				);
+			}
+		} catch ( Exception $e ) {
+			error_log( 'SKU to GTIN Copy Error: ' . $e->getMessage() );
+			wp_send_json_error( 'Copy error: ' . $e->getMessage() );
+		}
+	}
 
-    $gtin_meta_keys = SKU_Generator_Helpers::get_gtin_meta_keys();
-    $used_meta_key = '';
+	private function copy_sku_to_gtin_field( $product, $sku ) {
+		if ( ! $product ) {
+			return;
+		}
 
-    // Check if any GTIN field already has a value
-    foreach ($gtin_meta_keys as $meta_key) {
-      $value = $product->get_meta($meta_key);
-      if (!empty($value)) {
-        $used_meta_key = $meta_key;
-        break;
-      }
-    }
+		$gtin_meta_keys = SKU_Generator_Helpers::get_gtin_meta_keys();
+		$used_meta_key  = '';
 
-    // If no existing GTIN field found, use the default WooCommerce GTIN field
-    if (empty($used_meta_key)) {
-      $used_meta_key = '_global_unique_id';
-    }
+		// Check if any GTIN field already has a value
+		foreach ( $gtin_meta_keys as $meta_key ) {
+			$value = $product->get_meta( $meta_key );
+			if ( ! empty( $value ) ) {
+				$used_meta_key = $meta_key;
+				break;
+			}
+		}
 
-    // Set the SKU as the GTIN value
-    $product->update_meta_data($used_meta_key, $sku);
+		// If no existing GTIN field found, use the default WooCommerce GTIN field
+		if ( empty( $used_meta_key ) ) {
+			$used_meta_key = '_global_unique_id';
+		}
 
-    error_log("GTIN Copy: Used meta key '$used_meta_key' for product ID " . $product->get_id());
-  }
+		// Set the SKU as the GTIN value
+		$product->update_meta_data( $used_meta_key, $sku );
+
+		error_log( "GTIN Copy: Used meta key '$used_meta_key' for product ID " . $product->get_id() );
+	}
 }
