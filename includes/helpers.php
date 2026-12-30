@@ -101,7 +101,7 @@ class SKU_Generator_Helpers {
 		);
 
 		self::debug_log( 'Query: ' . $query );
-		$results = $wpdb->get_col( $query );
+		$results = $wpdb->get_col( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $query is the result of $wpdb->prepare() above.
 
 		self::debug_log( 'Found ' . count( $results ) . ' products without SKUs' );
 
