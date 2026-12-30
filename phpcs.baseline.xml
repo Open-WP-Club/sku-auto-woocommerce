@@ -39,7 +39,6 @@
 <violation file="includes/generator.php" sniff="WordPress.PHP.YodaConditions.NotYoda" signature="a487d745b1821c177b05b411c12c7aad08d02b21"/>
 <violation file="includes/generator.php" sniff="WordPress.PHP.YodaConditions.NotYoda" signature="ec6d64ae3e00f75eab9dd2e0139c53ad3f73d4ce"/>
 <violation file="includes/generator.php" sniff="WordPress.PHP.YodaConditions.NotYoda" signature="f4d991c6caf66c0b8d18a3001c69778110dfc4cc"/>
-<violation file="includes/helpers.php" sniff="WordPress.DB.PreparedSQL.NotPrepared" signature="d830b915e0b1eb11b012aaf7a30cba79a2465537"/>
 <violation file="includes/helpers.php" sniff="WordPress.Files.FileName.InvalidClassFileName" signature="9166a7b7093b6ef318e436c6b16866e360ab4381"/>
 <violation file="includes/helpers.php" sniff="WordPress.PHP.YodaConditions.NotYoda" signature="5236bfed2be2b18cd26c2bec901d7ca25e32ec9e"/>
 <violation file="includes/helpers.php" sniff="WordPress.PHP.YodaConditions.NotYoda" signature="6d4bd833a0070d47150cf761e38f5f2b2b0d2ee1"/>
